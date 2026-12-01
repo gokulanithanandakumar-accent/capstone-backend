@@ -8,12 +8,14 @@ import java.util.Optional;
 public enum PremiumFrequency {
     MONTHLY,
     QUARTERLY,
+    HALF_YEARLY,
     YEARLY;
 
     public int monthsPerInstallment() {
         return switch (this) {
             case MONTHLY -> 1;
             case QUARTERLY -> 3;
+            case HALF_YEARLY -> 6;
             case YEARLY -> 12;
         };
     }

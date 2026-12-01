@@ -2,6 +2,8 @@ package com.insuranceapp.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -11,6 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.insuranceapp.backend.entity.PremiumInstallment;
+import com.insuranceapp.backend.entity.PremiumPayment;
 import com.insuranceapp.backend.exception.BusinessRuleException;
 import com.insuranceapp.backend.exception.DuplicatePaymentException;
 
@@ -18,6 +21,28 @@ class PremiumPaymentCalculatorTest {
     private static final BigDecimal NO_PENALTY = BigDecimal.ZERO;
 
     private final PremiumPaymentCalculator calculator = new PremiumPaymentCalculator();
+
+    @Test
+    void groupsPenaltiesByInstallmentAcrossPayments() {
+        PremiumInstallment first = mock(PremiumInstallment.class);
+        PremiumInstallment second = mock(PremiumInstallment.class);
+        when(first.getId()).thenReturn(1L);
+        when(second.getId()).thenReturn(2L);
+        PremiumPayment firstPayment = new PremiumPayment();
+        firstPayment.setInstallment(first);
+        firstPayment.setPenaltyAmount(new BigDecimal("25.00"));
+        PremiumPayment anotherPayment = new PremiumPayment();
+        anotherPayment.setInstallment(first);
+        anotherPayment.setPenaltyAmount(new BigDecimal("5.00"));
+        PremiumPayment secondPayment = new PremiumPayment();
+        secondPayment.setInstallment(second);
+        secondPayment.setPenaltyAmount(new BigDecimal("10.00"));
+
+        assertThat(calculator.penaltiesByInstallment(List.of(firstPayment, secondPayment, anotherPayment)))
+                .containsEntry(1L, new BigDecimal("30.00"))
+                .containsEntry(2L, new BigDecimal("10.00"));
+        assertThat(calculator.penaltiesByInstallment(List.of())).isEmpty();
+    }
 
     /** Sample installment 4002: due 2026-12-20, grace end 2027-01-20, 1250.00 scheduled. */
     private static PremiumInstallment installment(String paidAmount) {

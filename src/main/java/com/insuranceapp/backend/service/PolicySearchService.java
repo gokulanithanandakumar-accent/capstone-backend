@@ -21,7 +21,6 @@ import com.insuranceapp.backend.dto.PolicySearchResponse;
 import com.insuranceapp.backend.dto.PolicySearchResult;
 import com.insuranceapp.backend.entity.CustomerPolicy;
 import com.insuranceapp.backend.entity.PremiumInstallment;
-import com.insuranceapp.backend.entity.PremiumPayment;
 import com.insuranceapp.backend.exception.InvalidSearchCriteriaException;
 import com.insuranceapp.backend.repository.CustomerPolicyRepository;
 import com.insuranceapp.backend.repository.PremiumInstallmentRepository;
@@ -80,9 +79,7 @@ public class PolicySearchService {
                 : installmentRepository.findByPolicyIdIn(policyIds).stream()
                         .collect(Collectors.groupingBy(installment -> installment.getPolicy().getId()));
         Map<Long, BigDecimal> penaltiesByInstallment = policyIds.isEmpty() ? Map.of()
-                : paymentRepository.findAllByPolicyIdIn(policyIds).stream()
-                        .collect(Collectors.groupingBy(payment -> payment.getInstallment().getId(),
-                                Collectors.reducing(ZERO, PremiumPayment::getPenaltyAmount, BigDecimal::add)));
+                : calculator.penaltiesByInstallment(paymentRepository.findAllByPolicyIdIn(policyIds));
         LocalDate today = LocalDate.now(clock);
 
         List<PolicySearchResult> results = policies.getContent().stream()

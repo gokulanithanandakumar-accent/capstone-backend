@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -12,6 +11,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.insuranceapp.backend.entity.PremiumInstallment;
+import com.insuranceapp.backend.entity.PremiumPayment;
 import com.insuranceapp.backend.exception.BusinessRuleException;
 import com.insuranceapp.backend.exception.DuplicatePaymentException;
 
@@ -38,6 +38,11 @@ public class PremiumPaymentCalculator {
             BigDecimal remainingOutstanding, InstallmentStatus newStatus) {
     }
 
+    Map<Long, BigDecimal> penaltiesByInstallment(List<PremiumPayment> payments) {
+        return payments.stream().collect(Collectors.groupingBy(payment -> payment.getInstallment().getId(),
+                Collectors.reducing(ZERO, PremiumPayment::getPenaltyAmount, BigDecimal::add)));
+    }
+
     public InstallmentPosition position(PremiumInstallment installment, BigDecimal penaltyPaid, LocalDate asOf) {
         BigDecimal penalty = scale(penaltyPaid);
         BigDecimal premiumPaid = scale(installment.getPaidAmount()).subtract(penalty);
@@ -56,18 +61,27 @@ public class PremiumPaymentCalculator {
      * OVERDUE when any installment is past its grace period with premium outstanding, PARTIALLY_PAID when some
      * premium has been received, otherwise PENDING.
      */
-    public InstallmentStatus policyPaymentStatus(List<InstallmentPosition> positions) {
-        Map<InstallmentStatus, Long> counts = positions.stream().collect(Collectors.groupingBy(
-                InstallmentPosition::status, () -> new EnumMap<>(InstallmentStatus.class), Collectors.counting()));
-        if (!positions.isEmpty() && counts.getOrDefault(InstallmentStatus.PAID, 0L) == positions.size()) {
-            return InstallmentStatus.PAID;
-        }
-        if (counts.containsKey(InstallmentStatus.OVERDUE)) {
-            return InstallmentStatus.OVERDUE;
-        }
-        boolean anyPremiumPaid = positions.stream().anyMatch(position -> position.premiumPaid().signum() > 0);
-        return anyPremiumPaid ? InstallmentStatus.PARTIALLY_PAID : InstallmentStatus.PENDING;
+    public InstallmentStatus policyPaymentStatus(
+        List<InstallmentPosition> positions) {
+
+    if (!positions.isEmpty()
+            && positions.stream()
+                    .allMatch(p -> p.status() == InstallmentStatus.PAID)) {
+        return InstallmentStatus.PAID;
     }
+
+    if (positions.stream()
+            .anyMatch(p -> p.status() == InstallmentStatus.OVERDUE)) {
+        return InstallmentStatus.OVERDUE;
+    }
+
+    boolean anyPremiumPaid = positions.stream()
+            .anyMatch(p -> p.premiumPaid().signum() > 0);
+
+    return anyPremiumPaid
+            ? InstallmentStatus.PARTIALLY_PAID
+            : InstallmentStatus.PENDING;
+}
 
     public PaymentApplication applyPayment(PremiumInstallment installment, BigDecimal penaltyPaid, BigDecimal amount,
             LocalDate paymentDate) {

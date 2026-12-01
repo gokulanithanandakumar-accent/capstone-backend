@@ -61,7 +61,7 @@ public class PremiumPaymentService {
         List<PremiumInstallment> installments = installmentRepository
                 .findByPolicyIdOrderByInstallmentNumberAsc(policy.getId());
         List<PremiumPayment> payments = paymentRepository.findAllByPolicyId(policy.getId());
-        Map<Long, BigDecimal> penalties = penaltiesByInstallment(payments);
+        Map<Long, BigDecimal> penalties = calculator.penaltiesByInstallment(payments);
         LocalDate today = today();
 
         List<PremiumInstallmentResponse> schedule = installments.stream()
@@ -109,7 +109,8 @@ public class PremiumPaymentService {
         }
         Map<Long, PremiumInstallment> installmentsById = installments.stream()
                 .collect(Collectors.toMap(PremiumInstallment::getId, Function.identity()));
-        Map<Long, BigDecimal> penalties = penaltiesByInstallment(paymentRepository.findAllByPolicyId(policy.getId()));
+        Map<Long, BigDecimal> penalties = calculator.penaltiesByInstallment(
+                paymentRepository.findAllByPolicyId(policy.getId()));
         LocalDate paymentDate = today();
         long sequence = paymentRepository.findMaxTransactionSequence();
 
@@ -172,11 +173,6 @@ public class PremiumPaymentService {
                     "Installment " + payment.installmentId() + " does not belong to policy " + policy.getPolicyNumber() + ".");
         }
         return installment.getInstallmentNumber();
-    }
-
-    private static Map<Long, BigDecimal> penaltiesByInstallment(List<PremiumPayment> payments) {
-        return payments.stream().collect(Collectors.groupingBy(payment -> payment.getInstallment().getId(),
-                Collectors.reducing(ZERO, PremiumPayment::getPenaltyAmount, BigDecimal::add)));
     }
 
     private static PremiumInstallmentResponse toInstallmentResponse(PremiumInstallment installment,
